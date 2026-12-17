@@ -1,0 +1,89 @@
+<script>
+    const sceneEl = document.getElementById('ar-scene');
+    const startScreen = document.getElementById('start-screen');
+    const startBtn = document.getElementById('start-btn');
+    const soundBtn = document.getElementById('sound-btn');
+    const statusText = document.getElementById('status-text');
+
+    const totalItems = 36;
+    const items = Array.from({ length: totalItems }, (_, i) => ({
+      index: i,
+      label: `รายการที่ ${i + 1}`,
+      audio: document.getElementById(`audio-${i}`)
+    }));
+
+    let activeAudio = null;
+    let arStarted = false;
+
+    function stopAllAudio() {
+      items.forEach(({ audio }) => {
+        if (!audio) return;
+        audio.pause();
+        audio.currentTime = 0;
+      });
+      soundBtn.classList.remove('playing');
+      soundBtn.textContent = '🔊 เล่นเสียง';
+    }
+
+    function startARCamera() {
+      startScreen.style.display = 'none';
+      const arSystem = sceneEl.systems && sceneEl.systems['mindar-image-system'];
+      if (arSystem && !arStarted) {
+        arStarted = true;
+        arSystem.start();
+      }
+      sceneEl.emit('arReady');
+    }
+
+    startBtn.addEventListener('click', startARCamera);
+    sceneEl.addEventListener('loaded', () => {
+      statusText.textContent = 'พร้อมส่องรูปสิ่งของ';
+    });
+
+    items.forEach(({ index, label, audio }) => {
+      const targetEl = document.getElementById(`target-${index}`);
+      if (!targetEl || !audio) return;
+
+      targetEl.addEventListener('targetFound', () => {
+        stopAllAudio();
+        activeAudio = audio;
+        audio.load();
+        statusText.textContent = `✨ พบ${label}แล้ว!`;
+        audio.play()
+          .then(() => {
+            soundBtn.classList.add('playing');
+            soundBtn.textContent = '⏸ หยุดเสียง';
+          })
+          .catch(() => {
+            statusText.textContent = `👉 แตะปุ่มเพื่อฟังเสียง${label}`;
+          });
+      });
+
+      targetEl.addEventListener('targetLost', () => {
+        if (activeAudio === audio) {
+          audio.pause();
+          soundBtn.classList.remove('playing');
+          soundBtn.textContent = '🔊 เล่นเสียง';
+        }
+        statusText.textContent = 'หลุดโฟกัส — ส่องรูปสิ่งของอีกครั้ง';
+      });
+    });
+
+    soundBtn.addEventListener('click', () => {
+      const currentAudio = activeAudio || items[0]?.audio;
+      if (!currentAudio) return;
+
+      if (currentAudio.paused) {
+        currentAudio.play()
+          .then(() => {
+            soundBtn.classList.add('playing');
+            soundBtn.textContent = '⏸ หยุดเสียง';
+          })
+          .catch((err) => console.warn(err));
+      } else {
+        currentAudio.pause();
+        soundBtn.classList.remove('playing');
+        soundBtn.textContent = '🔊 เล่นเสียง';
+      }
+    });
+  </script>
